@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MiniTube.Api.Data;
+using MiniTube.Api.Interfaces;
+using MiniTube.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +19,8 @@ var connectionString = builder.Configuration
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
+
+builder.Services.AddScoped<IVideoService, VideoService>();
 
 var app = builder.Build();
 
