@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using MiniTube.Api.Data;
 using MiniTube.Api.Interfaces;
 using MiniTube.Api.Services;
+using Microsoft.AspNetCore.Identity;
+using MiniTube.Api.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,6 +23,11 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
 
 builder.Services.AddScoped<IVideoService, VideoService>();
+builder.Services.AddScoped<IUserService, UserService>();
+
+builder.Services.AddScoped<
+    IPasswordHasher<User>,
+    PasswordHasher<User>>();
 
 var app = builder.Build();
 
