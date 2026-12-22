@@ -1,4 +1,4 @@
-﻿namespace MiniTube.Api.DTOs.Responses
+namespace MiniTube.Api.DTOs.Response
 {
     public class UserResponseDto
     {

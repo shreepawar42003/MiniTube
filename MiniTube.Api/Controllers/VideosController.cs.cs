@@ -1,13 +1,14 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using MiniTube.Api.DTOs.Requests;
-using MiniTube.Api.DTOs.Responses;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using MiniTube.Api.DTOs.Request;
+using MiniTube.Api.DTOs.Response;
 using MiniTube.Api.Interfaces;
 
 namespace MiniTube.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class VideosController : ControllerBase
+    public partial class VideosController : ControllerBase
     {
         private readonly IVideoService _videoService;
 
@@ -18,10 +19,14 @@ namespace MiniTube.Api.Controllers
 
         [HttpGet]
         public async Task<ActionResult<IReadOnlyList<VideoResponseDto>>> GetVideos(
+            [FromQuery, System.ComponentModel.DataAnnotations.StringLength(150)] string? search,
+            [FromQuery] int? creator,
+            [FromQuery] string? category,
+            [FromQuery] string? sort,
             CancellationToken cancellationToken)
         {
             var videos = await _videoService
-                .GetVideosAsync(cancellationToken);
+                .BrowseAsync(search, creator, cancellationToken, category, sort);
 
             return Ok(videos);
         }
@@ -35,7 +40,7 @@ namespace MiniTube.Api.Controllers
                 return BadRequest("Invalid video ID.");
 
             var video = await _videoService
-                .GetVideoByIdAsync(id, cancellationToken);
+                .WatchAsync(id, ViewerId, cancellationToken);
 
             if (video is null)
                 return NotFound();
@@ -43,12 +48,13 @@ namespace MiniTube.Api.Controllers
             return Ok(video);
         }
 
+        [Authorize]
         [HttpPost]
         public async Task<ActionResult<VideoResponseDto>> CreateVideo(
             [FromBody] CreateVideoRequest request,
-            [FromQuery] int userId,
             CancellationToken cancellationToken)
         {
+            var userId = OwnerId;
             if (userId <= 0)
                 return BadRequest("Invalid user ID.");
 
@@ -58,7 +64,7 @@ namespace MiniTube.Api.Controllers
                 cancellationToken);
 
             if (video is null)
-                return NotFound("User not found.");
+                return BadRequest("Create a channel before publishing a video.");
 
             return CreatedAtAction(
                 nameof(GetVideoById),
@@ -66,13 +72,14 @@ namespace MiniTube.Api.Controllers
                 video);
         }
 
+        [Authorize]
         [HttpPut("{id:int}")]
         public async Task<IActionResult> UpdateVideo(
             int id,
             [FromBody] UpdateVideoRequest request,
-            [FromQuery] int userId,
             CancellationToken cancellationToken)
         {
+            var userId = OwnerId;
             if (id <= 0 || userId <= 0)
                 return BadRequest("Invalid video or user ID.");
 
@@ -88,19 +95,22 @@ namespace MiniTube.Api.Controllers
             return NoContent();
         }
 
+        [Authorize]
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> DeleteVideo(
             int id,
-            [FromQuery] int userId,
             CancellationToken cancellationToken)
         {
+            var userId = OwnerId;
             if (id <= 0 || userId <= 0)
                 return BadRequest("Invalid video or user ID.");
 
-            var deleted = await _videoService.DeleteVideoAsync(
+            bool deleted;
+            try { deleted = await _videoService.DeleteVideoAsync(
                 id,
                 userId,
-                cancellationToken);
+                cancellationToken); }
+            catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException) { return Conflict("This video changed. Reload it and try again."); }
 
             if (!deleted)
                 return NotFound();

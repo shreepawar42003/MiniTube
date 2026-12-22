@@ -1,9 +1,9 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using MiniTube.Api.Models;
 
 namespace MiniTube.Api.Data
 {
-    public class AppDbContext : DbContext
+    public partial class AppDbContext : DbContext
     {
         public AppDbContext(
             DbContextOptions<AppDbContext> options)
@@ -15,10 +15,14 @@ namespace MiniTube.Api.Data
 
         public DbSet<Video> Videos => Set<Video>();
 
+        public DbSet<VideoLike> VideoLikes => Set<VideoLike>();
+        public DbSet<VideoComment> VideoComments => Set<VideoComment>();
+
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            ConfigurePlatform(modelBuilder);
 
             modelBuilder.Entity<User>(entity =>
             {
@@ -45,9 +49,25 @@ namespace MiniTube.Api.Data
                     .IsRequired();
             });
 
+            modelBuilder.Entity<VideoLike>(entity =>
+            {
+                entity.HasKey(like => new { like.VideoId, like.UserId });
+                entity.HasOne(like => like.Video).WithMany(video => video.Likes).HasForeignKey(like => like.VideoId);
+                entity.HasOne(like => like.User).WithMany().HasForeignKey(like => like.UserId).OnDelete(DeleteBehavior.Restrict);
+            });
+            modelBuilder.Entity<VideoComment>(entity =>
+            {
+                entity.Property(comment => comment.Text).HasMaxLength(1000);
+                entity.HasIndex(comment => new { comment.VideoId, comment.Id });
+                entity.HasOne(comment => comment.Video).WithMany(video => video.Comments).HasForeignKey(comment => comment.VideoId);
+                entity.HasOne(comment => comment.User).WithMany().HasForeignKey(comment => comment.UserId).OnDelete(DeleteBehavior.Restrict);
+            });
+
             modelBuilder.Entity<Video>(entity =>
             {
                 entity.ToTable("Videos");
+                entity.Property(v => v.VideoFileName).HasMaxLength(40);
+                entity.Property(v => v.ThumbnailFileName).HasMaxLength(40).IsConcurrencyToken();
 
                 entity.HasKey(v => v.Id);
 

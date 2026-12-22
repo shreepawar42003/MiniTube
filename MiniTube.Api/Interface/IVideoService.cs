@@ -1,11 +1,11 @@
-﻿
-using MiniTube.Api.DTOs.Requests;
 
-using MiniTube.Api.DTOs.Responses;
+using MiniTube.Api.DTOs.Request;
+
+using MiniTube.Api.DTOs.Response;
 
 namespace MiniTube.Api.Interfaces
 {
-    public interface IVideoService
+    public partial interface IVideoService
     {
         Task<IReadOnlyList<VideoResponseDto>> GetVideosAsync(
             CancellationToken cancellationToken = default);

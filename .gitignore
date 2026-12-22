@@ -480,3 +480,10 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+MiniTube.Api/App_Data/
+MiniTube.Web/node_modules/
+MiniTube.Web/dist/
+MiniTube.Web/.angular/
+
+.artifacts/

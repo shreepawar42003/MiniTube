@@ -1,4 +1,4 @@
-﻿namespace MiniTube.Api.Models
+namespace MiniTube.Api.Models
 {
     public class User
     {
@@ -11,6 +11,8 @@
         public string PasswordHash { get; set; } = string.Empty;
 
         public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+        public Channel? Channel { get; set; }
 
         public ICollection<Video> Videos { get; set; } = new List<Video>();
     }

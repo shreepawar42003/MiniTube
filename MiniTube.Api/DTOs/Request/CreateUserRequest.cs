@@ -1,6 +1,6 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
-namespace MiniTube.Api.DTOs.Requests
+namespace MiniTube.Api.DTOs.Request
 {
     public class CreateUserRequest
     {

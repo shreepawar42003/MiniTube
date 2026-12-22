@@ -1,65 +1,37 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using MiniTube.Api.Data;
-using MiniTube.Api.DTOs.Requests;
-using MiniTube.Api.DTOs.Responses;
+using MiniTube.Api.DTOs.Request;
+using MiniTube.Api.DTOs.Response;
 using MiniTube.Api.Interfaces;
 using MiniTube.Api.Models;
 
 namespace MiniTube.Api.Services
 {
-    public class VideoService : IVideoService
+    public partial class VideoService : IVideoService
     {
         private readonly AppDbContext _context;
 
-        public VideoService(AppDbContext context)
+        private readonly MediaStorage _storage;
+
+        public VideoService(AppDbContext context, MediaStorage storage)
         {
             _context = context;
+            _storage = storage;
         }
 
-        public async Task<IReadOnlyList<VideoResponseDto>> GetVideosAsync(
-            CancellationToken cancellationToken = default)
-        {
-            return await _context.Videos
-                .AsNoTracking()
-                .OrderByDescending(v => v.CreatedAtUtc)
-                .Select(v => new VideoResponseDto
-                {
-                    Id = v.Id,
-                    Title = v.Title,
-                    Description = v.Description,
-                    VideoUrl = v.VideoUrl,
-                    UserId = v.UserId,
-                    CreatedAtUtc = v.CreatedAtUtc
-                })
-                .ToListAsync(cancellationToken);
-        }
+        public Task<IReadOnlyList<VideoResponseDto>> GetVideosAsync(CancellationToken cancellationToken = default) =>
+            BrowseAsync(null, null, cancellationToken);
 
-        public async Task<VideoResponseDto?> GetVideoByIdAsync(
-            int id,
-            CancellationToken cancellationToken = default)
-        {
-            return await _context.Videos
-                .AsNoTracking()
-                .Where(v => v.Id == id)
-                .Select(v => new VideoResponseDto
-                {
-                    Id = v.Id,
-                    Title = v.Title,
-                    Description = v.Description,
-                    VideoUrl = v.VideoUrl,
-                    UserId = v.UserId,
-                    CreatedAtUtc = v.CreatedAtUtc
-                })
-                .FirstOrDefaultAsync(cancellationToken);
-        }
+        public Task<VideoResponseDto?> GetVideoByIdAsync(int id, CancellationToken cancellationToken = default) =>
+            WatchAsync(id, null, cancellationToken);
 
         public async Task<VideoResponseDto?> CreateVideoAsync(
             CreateVideoRequest request,
             int userId,
             CancellationToken cancellationToken = default)
         {
-            var userExists = await _context.Users
-                .AnyAsync(u => u.Id == userId, cancellationToken);
+            var userExists = await _context.Channels
+                .AnyAsync(u => u.OwnerId == userId, cancellationToken);
 
             if (!userExists)
                 return null;
@@ -73,19 +45,14 @@ namespace MiniTube.Api.Services
                 CreatedAtUtc = DateTime.UtcNow
             };
 
+            await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
             _context.Videos.Add(video);
 
             await _context.SaveChangesAsync(cancellationToken);
 
-            return new VideoResponseDto
-            {
-                Id = video.Id,
-                Title = video.Title,
-                Description = video.Description,
-                VideoUrl = video.VideoUrl,
-                UserId = video.UserId,
-                CreatedAtUtc = video.CreatedAtUtc
-            };
+            await PlatformService.NotifyPublicationAsync(_context, userId, video.Id, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return await GetVideoByIdAsync(video.Id, cancellationToken);
         }
 
         public async Task<bool> UpdateVideoAsync(
@@ -104,7 +71,8 @@ namespace MiniTube.Api.Services
 
             video.Title = request.Title.Trim();
             video.Description = request.Description.Trim();
-            video.VideoUrl = request.VideoUrl.Trim();
+            if (video.VideoFileName is null)
+                video.VideoUrl = request.VideoUrl.Trim();
 
             await _context.SaveChangesAsync(cancellationToken);
 
@@ -127,6 +95,8 @@ namespace MiniTube.Api.Services
             _context.Videos.Remove(video);
 
             await _context.SaveChangesAsync(cancellationToken);
+            _storage.Delete(video.VideoFileName);
+            _storage.Delete(video.ThumbnailFileName);
 
             return true;
         }

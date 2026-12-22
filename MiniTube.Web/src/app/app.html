@@ -1,0 +1,93 @@
+<header class="topbar" (keydown.escape)="popup.set(null); searchFocused.set(false)">
+  <div class="brand-group">
+    <button type="button" class="icon-button" aria-label="Toggle navigation" title="Toggle navigation" (click)="toggleNav()"><mt-icon name="menu" /></button>
+    <a class="brand" routerLink="/" aria-label="MiniTube home"><span class="brand-mark"><mt-icon name="play_arrow" /></span> MiniTube</a>
+  </div>
+  <form class="search" (submit)="$event.preventDefault(); submitSearch()" role="search">
+    <label class="sr-only" for="search">Search videos and channels</label>
+    <input id="search" placeholder="Search videos and channels" [formControl]="search" maxlength="150"
+      (focus)="searchFocused.set(true)" autocomplete="off">
+    <button type="submit" aria-label="Search" title="Search"><mt-icon name="search" /></button>
+    @if (searchFocused() && search.value.trim().length >= 2 && suggestions().length) {
+      <div class="suggestions">
+        @for (item of suggestions(); track item.url) {
+          <a [routerLink]="item.url"><mt-icon [name]="item.icon" />{{ item.title }}</a>
+        }
+      </div>
+    }
+  </form>
+  <div class="top-actions">
+    <a routerLink="/upload" class="button create-button" title="Create a video" aria-label="Create a video"><mt-icon name="add" /><span>Create</span></a>
+    @if (api.session(); as session) {
+      <button type="button" class="icon-button notification-button" aria-label="Notifications" title="Notifications"
+        [attr.aria-expanded]="popup() === 'notifications'" (click)="togglePopup('notifications')">
+        <mt-icon name="notifications" />
+        @if (platform.inbox().unread) { <span class="badge">{{ platform.inbox().unread }}</span> }
+      </button>
+      <button class="avatar-button" type="button" [attr.aria-expanded]="popup() === 'profile'" aria-label="Profile options"
+        title="Profile options" (click)="togglePopup('profile')">
+        <mt-avatar [src]="platform.channel()?.avatarUrl" [name]="session.user.username" />
+      </button>
+      @if (popup() === 'profile') {
+        <div class="account-menu popup">
+          <strong>{{ session.user.username }}</strong>
+          <a [routerLink]="platform.channel() ? channelRoute(platform.channel()!.handle) : '/channel/new'"><mt-icon name="account_box" /> Your channel</a>
+          <a routerLink="/studio"><mt-icon name="dashboard" /> Creator Studio</a>
+          <a routerLink="/settings"><mt-icon name="settings" /> Settings</a>
+          <button type="button" (click)="appearance.set(appearance.theme() === 'dark' ? 'light' : 'dark')"><mt-icon name="contrast" /> Appearance</button>
+          <button type="button" (click)="logout()"><mt-icon name="logout" /> Sign out</button>
+        </div>
+      }
+      @if (popup() === 'notifications') {
+        <section class="inbox popup" aria-label="Notifications">
+          <header><strong>Notifications</strong><button class="link-button" type="button" (click)="read()" [disabled]="!platform.inbox().unread">Mark all as read</button></header>
+          @for (item of platform.inbox().items; track item.id) {
+            <button type="button" class="activity" [class.unread]="!item.read" (click)="read(item)">
+              <mt-avatar [src]="item.avatarUrl" [name]="item.actorName" />
+              <span>{{ activityMessage(item) }}<small>{{ item.createdAtUtc | ago }}</small></span>
+            </button>
+          } @empty { <p class="muted inbox-empty">You’re all caught up.</p> }
+        </section>
+      }
+    } @else {
+      <a class="button sign-in" routerLink="/login"><mt-icon name="account_circle" /><span>Sign in</span></a>
+    }
+  </div>
+</header>
+@if (popup() || searchFocused() && suggestions().length && search.value.trim().length >= 2 || mobileNav()) {
+  <button type="button" class="scrim" aria-label="Close open menus" tabindex="-1"
+    (click)="popup.set(null); searchFocused.set(false); mobileNav.set(false)"></button>
+}
+<div class="shell" [class.collapsed]="collapsed()" [class.mobile-nav]="mobileNav()">
+  <nav class="sidebar" aria-label="Main navigation">
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" title="Home"><mt-icon name="home" /><span>Home</span></a>
+    <a routerLink="/explore" routerLinkActive="active" title="Explore"><mt-icon name="explore" /><span>Explore</span></a>
+    <a routerLink="/subscriptions" routerLinkActive="active" title="Subscriptions"><mt-icon name="subscriptions" /><span>Subscriptions</span></a>
+    <hr>
+    <a routerLink="/history" routerLinkActive="active" title="History"><mt-icon name="history" /><span>History</span></a>
+    <a routerLink="/liked" routerLinkActive="active" title="Liked videos"><mt-icon name="thumb_up" /><span>Liked videos</span></a>
+    <a routerLink="/studio/content" routerLinkActive="active" title="Your videos"><mt-icon name="video_library" /><span>Your videos</span></a>
+    @if (api.session()) {
+      <a [routerLink]="platform.channel() ? channelRoute(platform.channel()!.handle) : '/channel/new'" routerLinkActive="active" title="Your channel"><mt-icon name="account_box" /><span>Your channel</span></a>
+      <a routerLink="/studio" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" title="Creator Studio"><mt-icon name="dashboard" /><span>Creator Studio</span></a>
+      @if (platform.subscriptions().length) {
+        <hr><h2>Subscriptions</h2>
+        @for (channel of platform.subscriptions(); track channel.id) {
+          <a [routerLink]="channelRoute(channel.handle)" [title]="channel.name">
+            <mt-avatar [src]="channel.avatarUrl" [name]="channel.name" /><span>{{ channel.name }}</span>
+          </a>
+        }
+      }
+    }
+  </nav>
+  <main id="main"><router-outlet /></main>
+</div>
+<dialog #confirmDialog (cancel)="$event.preventDefault(); feedback.close(false)" aria-labelledby="dialog-title">
+  @if (feedback.confirmation(); as confirm) {
+    <h2 id="dialog-title">{{ confirm.title }}</h2><p>{{ confirm.message }}</p>
+    <div class="row-actions"><button type="button" class="button secondary" autofocus (click)="feedback.close(false)">Cancel</button>
+      <button type="button" class="button danger" (click)="feedback.close(true)">{{ confirm.action }}</button></div>
+  }
+</dialog>
+@if (feedback.toast()) { <div class="toast" role="status">{{ feedback.toast() }}</div> }
+
